@@ -45,6 +45,25 @@ jobs:
       - name: Run go vet
         run: go vet ./...
 
+  vulncheck:
+    name: Vulnerability check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+      # Fails (exit 3) only when this code calls a vulnerable symbol;
+      # advisories in packages or modules that are required but not called
+      # are counted in the output and do not fail the job.
+      - name: Run govulncheck
+        run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
   build:
     name: Build and push image
     runs-on: ubuntu-latest
@@ -54,6 +73,7 @@ jobs:
     needs:
       - test
       - lint
+      - vulncheck
     outputs:
       image_digest: ${{ steps.build.outputs.digest }}
     env:
