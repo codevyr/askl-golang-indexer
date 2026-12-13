@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"strconv"
 
 	"github.com/planetA/askl-golang-indexer/pkg/index"
 	"github.com/planetA/askl-golang-indexer/pkg/logging"
@@ -1112,28 +1113,38 @@ func (p *FileParser) GetId() (string, bool) {
 	return p.filepath, true
 }
 
-// parseImports processes import declarations to create module-to-module references.
-// Each import statement creates a reference from the current module to the imported module.
+// parseImports writes every import as a reference to the package it imports.
+//
+// AN IMPORT IS A REFERENCE, as an `#include` is in C: from this file, at the
+// import path as it is written (`"fmt"`, quotes included -- the token, as every
+// other reference's range is), to the imported package's MODULE symbol, with
+// the whole spec (`k8s "k8s.io/api/core/v1"`) as its full span.  No role and no
+// relation: an import states only that the file names the package.  `_`, `.`
+// and an alias change nothing but the full span.  The package is the one the
+// loader resolved the path to; a path that names no package the index holds
+// (`import "C"`) writes nothing.
 func (f *FileParser) parseImports() {
 	for _, imp := range f.ast.Imports {
 		if imp.Path == nil {
 			continue
 		}
-
-		// Get the import path (remove quotes)
-		importPath := imp.Path.Value
-		if len(importPath) >= 2 && importPath[0] == '"' && importPath[len(importPath)-1] == '"' {
-			importPath = importPath[1 : len(importPath)-1]
+		importPath, err := strconv.Unquote(imp.Path.Value)
+		if err != nil {
+			logging.Warnf("Unreadable import path %s in %s: %v", imp.Path.Value, f.filepath, err)
+			continue
+		}
+		// The package the loader resolved the path to, which is what its
+		// MODULE symbol is named after (vendored and replaced paths differ
+		// from what is written).
+		if imported, ok := f.pkg.Imports[importPath]; ok && imported.PkgPath != "" {
+			importPath = imported.PkgPath
 		}
 
-		// Get the position of the import statement
-		startPos := f.pkg.Fset.Position(imp.Pos())
-		endPos := f.pkg.Fset.Position(imp.End())
+		start := f.pkg.Fset.Position(imp.Path.Pos())
+		end := f.pkg.Fset.Position(imp.Path.End())
+		full := f.span(imp.Pos(), imp.End())
 
-		// Add module import reference
-		// Note: If the target module isn't indexed, the reference will be skipped
-		// during resolveModuleImports (with a debug log)
-		err := f.index.AddModuleImport(f.moduleId, importPath, f.fileId, startPos.Offset, endPos.Offset)
+		err = f.index.AddModuleImport(f.moduleId, importPath, f.fileId, start.Offset, end.Offset, full)
 		if err != nil {
 			logging.Warnf("Failed to add module import %s -> %s: %v", f.pkg.PkgPath, importPath, err)
 		}
