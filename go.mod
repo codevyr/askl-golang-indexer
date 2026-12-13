@@ -2,7 +2,7 @@ module github.com/planetA/askl-golang-indexer
 
 go 1.26.10
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/go-git/go-git/v5 v5.19.2
@@ -36,8 +36,8 @@ require (
 	github.com/skeema/knownhosts v1.3.1 // indirect
 	github.com/xanzy/ssh-agent v0.3.3 // indirect
 	go.uber.org/automaxprocs v1.6.0 // indirect
-	golang.org/x/crypto v0.59.0 // indirect
-	golang.org/x/net v0.62.0 // indirect
+	golang.org/x/crypto v0.60.0 // indirect
+	golang.org/x/net v0.64.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
 	golang.org/x/sys v0.50.0 // indirect
 	golang.org/x/text v0.44.0 // indirect
