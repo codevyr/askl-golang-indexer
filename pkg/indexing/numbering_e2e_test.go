@@ -469,6 +469,11 @@ func Target() int { return 7 }
 			if ref.Full == nil {
 				continue
 			}
+			// An import's full span is its spec, not a call; its own test is
+			// in pkg/parser.
+			if symByID[ref.ToSymbolLocalId].GetType() == indexpb.SymbolType_MODULE {
+				continue
+			}
 			tok := string(obj.Content[ref.FromOffsetStart:ref.FromOffsetEnd])
 			whole := string(obj.Content[ref.Full.Start:ref.Full.End])
 			// The token is the IDENTIFIER that names the callee -- `Target`, not

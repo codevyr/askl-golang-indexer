@@ -70,6 +70,7 @@ type moduleImportLog struct {
 	fromFileID   int64
 	startOffset  int
 	endOffset    int
+	full         *Span
 }
 
 // moduleInfo tracks module data for creating module symbols at finalization
@@ -285,11 +286,18 @@ func (i *ProtoIndex) resolveModuleImports() {
 		}
 		seen[dedupKey] = struct{}{}
 
-		// Add the reference from the import statement to the module symbol
+		// An ordinary reference, from the import path to the package: no
+		// role, no relation, the whole spec as its full span.
 		file.Refs = append(file.Refs, &indexpb.SymbolRef{
 			ToSymbolLocalId: toInfo.symbolID,
 			FromOffsetStart: int32(imp.startOffset),
 			FromOffsetEnd:   int32(imp.endOffset),
+			Full: refFullSpan(referenceLog{
+				toName: imp.toModuleName,
+				start:  token.Position{Offset: imp.startOffset},
+				end:    token.Position{Offset: imp.endOffset},
+				full:   imp.full,
+			}),
 		})
 	}
 
@@ -536,7 +544,7 @@ func (i *ProtoIndex) AddModule(moduleName string) (ModuleId, error) {
 
 // AddModuleImport logs an import relationship from one module to another.
 // The import is recorded with the file and offset positions where the import statement appears.
-func (i *ProtoIndex) AddModuleImport(fromModuleId ModuleId, toModuleName string, fromFileId FileId, startOffset, endOffset int) error {
+func (i *ProtoIndex) AddModuleImport(fromModuleId ModuleId, toModuleName string, fromFileId FileId, startOffset, endOffset int, full *Span) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
@@ -546,6 +554,7 @@ func (i *ProtoIndex) AddModuleImport(fromModuleId ModuleId, toModuleName string,
 		fromFileID:   int64(fromFileId),
 		startOffset:  startOffset,
 		endOffset:    endOffset,
+		full:         full,
 	})
 
 	return nil
