@@ -229,8 +229,9 @@ var _ = Describe("What a reference says", func() {
 	It("says this of the fixture and nothing else", func() {
 		// Every row, so that a reference nobody meant shows up here.  The
 		// rows that state nothing are the ones that never will: membership
-		// (type -> method), the type a declaration names, and a variable
-		// assigned where it stands for a function literal.
+		// (type -> method), the type a declaration names, the package an
+		// import or a qualifier names, and a variable assigned where it
+		// stands for a function literal.
 		Expect(whatReferencesSay("roles")).To(Equal([]string{
 			"(*roles.File).Read -> roles.helper [calls -]",
 			"(roles.Reader).Read -> (*roles.File).Read [- holds]",
@@ -270,6 +271,11 @@ var _ = Describe("What a reference says", func() {
 			"roles.Pipe -> (roles.Pipe).Read [- -]",
 			"roles.PointsAtCount -> roles.Count [takes -]",
 			"roles.Qualified -> roles.register [calls -]",
+			"roles.Qualified -> roles/shared [- -]",
+			"roles.Qualified -> roles/shared [- -]",
+			"roles.Qualified -> roles/shared [- -]",
+			"roles.Qualified -> roles/shared [- -]",
+			"roles.Qualified -> roles/shared [- -]",
 			"roles.Qualified -> roles/shared.Level [writes -]",
 			"roles.Qualified -> roles/shared.Level [writes,takes -]",
 			"roles.Qualified -> roles/shared.Notify [calls -]",

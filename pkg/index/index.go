@@ -161,12 +161,14 @@ func (id SymbolInstanceId) String() string {
 
 type Index interface {
 	AddModule(moduleName string) (ModuleId, error)
-	// AddModuleImport records an import: a reference from the importing file,
-	// at the import path as written (`"fmt"`, quotes included), to the
-	// imported package's MODULE symbol.  full is the whole spec around it
-	// (`k8s "k8s.io/api/core/v1"`).  A package the index does not hold gets
-	// no reference.
-	AddModuleImport(fromModuleId ModuleId, toModuleName string, fromFileId FileId, startOffset, endOffset int, full *Span) error
+	// AddModuleReference records a reference from a file, at the token
+	// [startOffset, endOffset), to the MODULE symbol of the package named
+	// toModuleName; full is the construct around the token.  Two tokens do
+	// it: an import path as written (`"fmt"`, quotes included, full the whole
+	// spec `k8s "k8s.io/api/core/v1"`) and a package qualifier (`fmt`, full
+	// the qualified identifier `fmt.Println`).  A package the index does not
+	// hold gets no reference.
+	AddModuleReference(fromModuleId ModuleId, toModuleName string, fromFileId FileId, startOffset, endOffset int, full *Span) error
 	AddFile(moduleId *ModuleId, baseDir, path, filetype string, contents []byte) (FileId, error)
 
 	// AddSymbol records one instance of a symbol. `parent` states its place in

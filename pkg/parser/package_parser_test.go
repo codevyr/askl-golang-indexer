@@ -161,6 +161,8 @@ var _ = Describe("PackageParser", func() {
 				index.NewReferenceNames("generic_instantiation/app.Doer).Foo", "generic_instantiation/lib.Box[T]).Foo"),
 				// Module import: app imports lib
 				index.NewReferenceNames("generic_instantiation/app", "generic_instantiation/lib"),
+				// Package qualifier: `generic_instantiation_lib.Box[int]` in Call's body
+				index.NewReferenceNames("generic_instantiation/app.Call", "generic_instantiation/lib"),
 				// TYPE->FUNCTION: interface method
 				index.NewReferenceNames("generic_instantiation/app.Doer", "generic_instantiation/app.Doer).Foo"),
 				// TYPE->FUNCTION: receiver method
@@ -182,6 +184,10 @@ var _ = Describe("PackageParser", func() {
 				index.NewReferenceNames("unsafe.MockFunction", "builtin.print"),
 				// Module import: test unsafe package imports standard unsafe package
 				index.NewReferenceNames("test/src/unsafe", "unsafe"),
+				// Package qualifiers: `unsafe.Pointer` twice and `unsafe.Sizeof`
+				index.NewReferenceNames("unsafe.MockFunction", "unsafe"),
+				index.NewReferenceNames("unsafe.MockFunction", "unsafe"),
+				index.NewReferenceNames("unsafe.MockFunction", "unsafe"),
 			},
 		),
 		Entry("has duplicate interface refs", "duplicate_refs",
@@ -1052,6 +1058,8 @@ var _ = Describe("PackageParser", func() {
 				index.NewReferenceNames("type_cross_pkg/app.MockFunction", "builtin.print"),
 				index.NewReferenceNames("type_cross_pkg/app.Extended", "type_cross_pkg/types.Base"),
 				index.NewReferenceNames("type_cross_pkg/app", "type_cross_pkg/types"),
+				// Package qualifier: `types.Base` in Extended's field
+				index.NewReferenceNames("type_cross_pkg/app.Extended", "type_cross_pkg/types"),
 			},
 		),
 		Entry("has complex nested type expressions", "type_nested_expr",
@@ -1261,6 +1269,8 @@ var _ = Describe("PackageParser", func() {
 				index.NewReferenceNames("var_cross_pkg/config.Debug", "builtin.bool"),
 				// Module import: app imports config
 				index.NewReferenceNames("var_cross_pkg/app", "var_cross_pkg/config"),
+				// Package qualifier: `config.Debug` in Check's body
+				index.NewReferenceNames("var_cross_pkg/app.Check", "var_cross_pkg/config"),
 			},
 		),
 		Entry("has simple const declarations", "const_simple",
@@ -1345,6 +1355,8 @@ var _ = Describe("PackageParser", func() {
 				index.NewReferenceNames("const_cross_pkg/config.Debug", "builtin.bool"),
 				// Module import: app imports config
 				index.NewReferenceNames("const_cross_pkg/app", "const_cross_pkg/config"),
+				// Package qualifier: `config.Debug` in Check's body
+				index.NewReferenceNames("const_cross_pkg/app.Check", "const_cross_pkg/config"),
 			},
 		),
 		Entry("checks module imports", "module_imports/consumer",
@@ -1362,6 +1374,9 @@ var _ = Describe("PackageParser", func() {
 				// Module import references: consumer imports provider and unsafe
 				index.NewReferenceNames("module_imports/consumer", "module_imports/provider"),
 				index.NewReferenceNames("module_imports/consumer", "unsafe"),
+				// Package qualifiers: `provider.Hello` and `unsafe.Pointer`
+				index.NewReferenceNames("module_imports/consumer.UseProvider", "module_imports/provider"),
+				index.NewReferenceNames("module_imports/consumer.UseBuiltinAndUnsafe", "unsafe"),
 			},
 		),
 	)

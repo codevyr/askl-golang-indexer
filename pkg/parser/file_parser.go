@@ -1046,6 +1046,7 @@ func (f *FileParser) valueDeclParser(parser *ParsingStage, gd *ast.GenDecl) erro
 func (f *FileParser) Parse(parser *ParsingStage) (err error) {
 	// Process imports to create module-to-module references
 	f.parseImports()
+	f.parseQualifiers()
 
 	ast.Inspect(f.ast, func(n ast.Node) bool {
 		if err != nil {
@@ -1144,9 +1145,48 @@ func (f *FileParser) parseImports() {
 		end := f.pkg.Fset.Position(imp.Path.End())
 		full := f.span(imp.Pos(), imp.End())
 
-		err = f.index.AddModuleImport(f.moduleId, importPath, f.fileId, start.Offset, end.Offset, full)
+		err = f.index.AddModuleReference(f.moduleId, importPath, f.fileId, start.Offset, end.Offset, full)
 		if err != nil {
 			logging.Warnf("Failed to add module import %s -> %s: %v", f.pkg.PkgPath, importPath, err)
 		}
 	}
+}
+
+// parseQualifiers writes every use of a package name as a reference to the
+// package it names.
+//
+// A PACKAGE QUALIFIER IS A REFERENCE, as any other identifier use is: `fmt` in
+// `fmt.Println`, from this file, at the name's token, to the MODULE symbol of
+// the package the type checker resolved the name to (`f` in `f.Println` under
+// `import f "fmt"` refers to fmt), with the qualified identifier as its full
+// span.  The engine attributes it to whatever encloses the token -- a
+// function's body or signature, a variable's initialiser, a type's field --
+// by its range, so the walk is the whole file and needs no knowledge of where
+// it is.  No role and no relation, as for the import: the qualifier is not
+// called, written or taken; it names the package.  A dot-import has no
+// qualifier token, and a package the index does not hold (`C`) gets no
+// reference, as its import does not.
+func (f *FileParser) parseQualifiers() {
+	ast.Inspect(f.ast, func(n ast.Node) bool {
+		sel, ok := n.(*ast.SelectorExpr)
+		if !ok {
+			return true
+		}
+		qualifier, ok := sel.X.(*ast.Ident)
+		if !ok {
+			return true
+		}
+		pkgName, ok := f.pkg.TypesInfo.Uses[qualifier].(*types.PkgName)
+		if !ok || pkgName.Imported() == nil {
+			return true
+		}
+		start := f.pkg.Fset.Position(qualifier.Pos())
+		end := f.pkg.Fset.Position(qualifier.End())
+		err := f.index.AddModuleReference(f.moduleId, pkgName.Imported().Path(), f.fileId,
+			start.Offset, end.Offset, f.span(sel.Pos(), sel.End()))
+		if err != nil {
+			logging.Warnf("Failed to add package qualifier %s -> %s: %v", f.pkg.PkgPath, pkgName.Imported().Path(), err)
+		}
+		return true
+	})
 }

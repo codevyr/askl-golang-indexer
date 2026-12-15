@@ -64,8 +64,9 @@ type referenceLog struct {
 	at Place
 }
 
-// moduleImportLog tracks module-to-module import relationships
-type moduleImportLog struct {
+// moduleRefLog is a reference to a package, logged until the package's MODULE
+// symbol exists: an import path or a package qualifier.
+type moduleRefLog struct {
 	fromModuleID int64
 	toModuleName string
 	fromFileID   int64
@@ -114,7 +115,7 @@ type ProtoIndex struct {
 	instancesByFile   map[int64][]instanceEntry
 	instancesByLookup map[instanceLookupKey][]SymbolInstanceId
 	referencesLog    []referenceLog
-	moduleImportsLog []moduleImportLog
+	moduleRefsLog    []moduleRefLog
 
 	// createDirectorySymbols is a whole-project derivation, not an
 	// incremental one, so it must run exactly once.
@@ -170,7 +171,7 @@ func NewProtoIndex(options ...Option) (*ProtoIndex, error) {
 		instancesByFile:         make(map[int64][]instanceEntry),
 		instancesByLookup:       make(map[instanceLookupKey][]SymbolInstanceId),
 		referencesLog:       []referenceLog{},
-		moduleImportsLog:    []moduleImportLog{},
+		moduleRefsLog:       []moduleRefLog{},
 		slotByInstance:      make(map[SymbolInstanceId]instanceSlot),
 		statedParent:        make(map[instanceSlot]int),
 	}
@@ -249,33 +250,34 @@ func (i *ProtoIndex) createModuleSymbols() {
 		}
 	}
 
-	// Resolve module imports after all module symbols are created
-	i.resolveModuleImports()
+	// Resolve references to packages after all module symbols are created
+	i.resolveModuleReferences()
 }
 
-// resolveModuleImports converts logged module imports into symbol references.
-// This must be called after createModuleSymbols and with the mutex held.
-func (i *ProtoIndex) resolveModuleImports() {
+// resolveModuleReferences converts logged references to packages (imports and
+// qualifiers) into symbol references.  This must be called after
+// createModuleSymbols and with the mutex held.
+func (i *ProtoIndex) resolveModuleReferences() {
 	seen := make(map[refDedupKey]struct{})
-	for _, imp := range i.moduleImportsLog {
+	for _, imp := range i.moduleRefsLog {
 		// Find the target module's symbol ID by name
 		toModuleID, ok := i.modulesByName[imp.toModuleName]
 		if !ok {
-			// Target module not indexed - skip (could be external dependency)
-			logging.Debugf("Module import target not found: %s", imp.toModuleName)
+			// A package the index does not hold (`C`): no reference.
+			logging.Debugf("Module reference target not found: %s", imp.toModuleName)
 			continue
 		}
 
 		toInfo := i.moduleByID[toModuleID]
 		if toInfo == nil || toInfo.symbolID == 0 {
-			logging.Warnf("Module import target has no symbol: %s", imp.toModuleName)
+			logging.Warnf("Module reference target has no symbol: %s", imp.toModuleName)
 			continue
 		}
 
-		// Get the file where the import appears
+		// Get the file where the reference appears
 		file := i.fileByID[imp.fromFileID]
 		if file == nil {
-			logging.Warnf("Import source file not found: %d", imp.fromFileID)
+			logging.Warnf("Module reference source file not found: %d", imp.fromFileID)
 			continue
 		}
 
@@ -291,8 +293,8 @@ func (i *ProtoIndex) resolveModuleImports() {
 		}
 		seen[dedupKey] = struct{}{}
 
-		// An ordinary reference, from the import path to the package: no
-		// role, no relation, the whole spec as its full span.
+		// An ordinary reference, from the token to the package: no role, no
+		// relation, the construct around the token as its full span.
 		file.Refs = append(file.Refs, &indexpb.SymbolRef{
 			ToSymbolLocalId: toInfo.symbolID,
 			FromOffsetStart: int32(imp.startOffset),
@@ -306,7 +308,7 @@ func (i *ProtoIndex) resolveModuleImports() {
 		})
 	}
 
-	i.moduleImportsLog = nil
+	i.moduleRefsLog = nil
 }
 
 // createDirectorySymbols derives directory symbols from file paths.
@@ -551,13 +553,13 @@ func (i *ProtoIndex) AddModule(moduleName string) (ModuleId, error) {
 	return ModuleId(moduleID), nil
 }
 
-// AddModuleImport logs an import relationship from one module to another.
-// The import is recorded with the file and offset positions where the import statement appears.
-func (i *ProtoIndex) AddModuleImport(fromModuleId ModuleId, toModuleName string, fromFileId FileId, startOffset, endOffset int, full *Span) error {
+// AddModuleReference logs a reference to a package, resolved to its MODULE
+// symbol once every module symbol exists.
+func (i *ProtoIndex) AddModuleReference(fromModuleId ModuleId, toModuleName string, fromFileId FileId, startOffset, endOffset int, full *Span) error {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
-	i.moduleImportsLog = append(i.moduleImportsLog, moduleImportLog{
+	i.moduleRefsLog = append(i.moduleRefsLog, moduleRefLog{
 		fromModuleID: int64(fromModuleId),
 		toModuleName: toModuleName,
 		fromFileID:   int64(fromFileId),
@@ -1183,7 +1185,7 @@ func (i *ProtoIndex) GetAllReferencesNames() ([]*ReferenceNames, error) {
 	i.mu.Lock()
 	defer i.mu.Unlock()
 
-	// Ensure module symbols and module import refs are created
+	// Ensure module symbols and the references to them are created
 	i.createModuleSymbols()
 
 	var references []*ReferenceNames
@@ -1207,7 +1209,7 @@ func (i *ProtoIndex) GetAllReferencesNames() ([]*ReferenceNames, error) {
 
 			// Check if the target is a module symbol
 			toSymbol := i.symbolByID[ref.ToSymbolLocalId]
-			isModuleImportRef := toSymbol != nil && toSymbol.Type == indexpb.SymbolType_MODULE
+			isModuleRef := toSymbol != nil && toSymbol.Type == indexpb.SymbolType_MODULE
 
 			// Find the innermost (smallest range) symbol instance containing this reference.
 			// This ensures that references inside nested/anonymous functions are attributed
@@ -1235,9 +1237,9 @@ func (i *ProtoIndex) GetAllReferencesNames() ([]*ReferenceNames, error) {
 				})
 			}
 
-			// If this is a module import ref and no containing instance found,
+			// If this is a module ref and no containing instance found,
 			// attribute it to the module itself
-			if isModuleImportRef && bestInst == nil && moduleName != "" {
+			if isModuleRef && bestInst == nil && moduleName != "" {
 				references = append(references, &ReferenceNames{
 					From:     moduleName,
 					To:       toName,

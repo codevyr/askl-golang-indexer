@@ -86,16 +86,20 @@ var _ = Describe("An import", func() {
 	// package's MODULE symbol.  No role, no relation.  An alias, `_` and `.`
 	// change nothing but the full span, which is the whole spec.  The same
 	// package imported in two files, or twice in one, is one reference per
-	// import path written.  A package qualifier (`fmt` in `fmt.Println`) is
-	// no reference to the package.
+	// import path written.  A package qualifier (`fmt` in `fmt.Println`) is a
+	// reference of its own, from what encloses it (see package_qualifier_test).
 	It("is a reference at its path to the package it imports", func() {
 		Expect(packageReferencesOf("import_is_reference")).To(Equal([]string{
 			"a.go: \"fmt\" -> fmt [- -] in \"fmt\" owned by FILE",
 			"a.go: \"import_is_reference/lib\" -> import_is_reference/lib [- -] in \"import_is_reference/lib\" owned by FILE",
+			"a.go: fmt -> fmt [- -] in fmt.Println owned by FUNCTION",
+			"a.go: lib -> import_is_reference/lib [- -] in lib.Hello owned by FUNCTION",
 			"b.go: \"import_is_reference/lib\" -> import_is_reference/lib [- -] in l \"import_is_reference/lib\" owned by FILE",
 			"b.go: \"unsafe\" -> unsafe [- -] in _ \"unsafe\" owned by FILE",
+			"b.go: l -> import_is_reference/lib [- -] in l.Hello owned by FUNCTION",
 			"c.go: \"import_is_reference/lib\" -> import_is_reference/lib [- -] in . \"import_is_reference/lib\" owned by FILE",
 			"c.go: \"import_is_reference/lib\" -> import_is_reference/lib [- -] in h \"import_is_reference/lib\" owned by FILE",
+			"c.go: h -> import_is_reference/lib [- -] in h.Hello owned by FUNCTION",
 		}))
 	})
 })
