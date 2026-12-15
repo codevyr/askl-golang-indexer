@@ -6,6 +6,8 @@ import (
 	goparser "go/parser"
 	"go/token"
 	"go/types"
+	"maps"
+	"slices"
 	"unicode"
 
 	"golang.org/x/tools/go/packages"
@@ -78,7 +80,7 @@ func (p *PackageParser) Parse(parser *ParsingStage) error {
 		}
 	}
 
-	for _, importedPkg := range p.pkg.Imports {
+	for _, importedPkg := range sortedImports(p.pkg) {
 		err := parser.Parse(NewPackageParser(p.parser, importedPkg, p.index, p.continueOnError))
 		if err != nil {
 			return err
@@ -86,6 +88,19 @@ func (p *PackageParser) Parse(parser *ParsingStage) error {
 	}
 
 	return nil
+}
+
+// sortedImports is a package's imports in import-path order.  Imports is a
+// map, and the order the imports are handed on in is the order they are
+// indexed in: ranging over the map would hand the index a different order,
+// and so different ids, on every run.
+func sortedImports(pkg *packages.Package) []*packages.Package {
+	paths := slices.Sorted(maps.Keys(pkg.Imports))
+	out := make([]*packages.Package, 0, len(paths))
+	for _, path := range paths {
+		out = append(out, pkg.Imports[path])
+	}
+	return out
 }
 
 func (p *PackageParser) GetId() (string, bool) {

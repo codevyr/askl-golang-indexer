@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"go/token"
+	"maps"
 	"math"
 	"path/filepath"
 	"slices"
@@ -203,7 +204,11 @@ func (i *ProtoIndex) Upload() *indexpb.Project {
 // and creates symbol instances covering each file in the module.
 // This must be called with the mutex held.
 func (i *ProtoIndex) createModuleSymbols() {
-	for moduleID, info := range i.moduleByID {
+	// In module-name order: this mints symbol ids, and ranging over the map
+	// would mint them in a different order on every run.
+	for _, name := range slices.Sorted(maps.Keys(i.modulesByName)) {
+		moduleID := i.modulesByName[name]
+		info := i.moduleByID[moduleID]
 		// Skip if already created
 		if info.symbolID != 0 {
 			continue
@@ -348,7 +353,11 @@ func (i *ProtoIndex) createDirectorySymbols() {
 	dirSymbolID := make(map[string]int64)   // dir path -> symbol local ID
 	dirSentinel := make(map[string]*indexpb.Object) // dir path -> sentinel object
 
-	for dirPath := range dirSet {
+	// In path order: this mints symbol and object ids and appends the
+	// sentinels and the parent->child refs, none of which may follow the
+	// map's iteration order.
+	dirPaths := slices.Sorted(maps.Keys(dirSet))
+	for _, dirPath := range dirPaths {
 		symbolID := i.nextSymbolID
 		i.nextSymbolID++
 
@@ -408,7 +417,7 @@ func (i *ProtoIndex) createDirectorySymbols() {
 	}
 
 	// Step 4: Create symbol_refs for parent→child directory relationships
-	for childDir := range dirSet {
+	for _, childDir := range dirPaths {
 		parent := parentDir(childDir)
 		if parent == childDir {
 			continue // root's parent is itself
@@ -931,12 +940,18 @@ func (i *ProtoIndex) FindBuiltinInstance(name string) (FileId, token.Position, t
 	i.mu.RLock()
 	defer i.mu.RUnlock()
 
-	for fileID, instances := range i.instancesByFile {
-		filePath := i.filePathByID[fileID]
-		if !isBuiltinPath(filePath) {
-			continue
+	// In path order, so that a name two builtin files both hold resolves to
+	// the same one on every run, not to whichever the map yields first.
+	var builtinPaths []string
+	for filePath := range i.fileIDByPath {
+		if isBuiltinPath(filePath) {
+			builtinPaths = append(builtinPaths, filePath)
 		}
-		for _, inst := range instances {
+	}
+	slices.Sort(builtinPaths)
+	for _, filePath := range builtinPaths {
+		fileID := i.fileIDByPath[filePath]
+		for _, inst := range i.instancesByFile[fileID] {
 			symbol := i.symbolByID[inst.symbolID]
 			if symbol == nil {
 				continue

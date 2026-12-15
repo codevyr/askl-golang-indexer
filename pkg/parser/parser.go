@@ -13,7 +13,7 @@ import (
 )
 
 // methodReceiverRef records a deferred TYPE->FUNCTION reference for methods
-// with receivers. Processing is deferred because during concurrent stage 1
+// with receivers. Processing is deferred because during stage 1
 // parsing, the type's file may not yet be indexed.
 type methodReceiverRef struct {
 	typeName       *types.TypeName
@@ -23,7 +23,7 @@ type methodReceiverRef struct {
 }
 
 // deferredTypeRef records a deferred TYPE->TYPE reference when the target
-// type's file is not yet indexed during concurrent stage 1 parsing.
+// type's file is not yet indexed during stage 1 parsing.
 type deferredTypeRef struct {
 	fromFileId index.FileId
 	typeName   *types.TypeName

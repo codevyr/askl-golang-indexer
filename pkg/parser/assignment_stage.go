@@ -44,7 +44,7 @@ func (p *AssignmentStage) Parse(parser *ParsingStage) error {
 		}
 	}
 
-	for _, importedPkg := range p.pkg.Imports {
+	for _, importedPkg := range sortedImports(p.pkg) {
 		err := parser.Parse(NewAssignmentStage(p.parser, importedPkg, p.index, p.continueOnError))
 		if err != nil {
 			return err
