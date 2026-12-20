@@ -48,7 +48,7 @@ type instanceEntry struct {
 	symbolType SymbolType
 	start      int
 	end        int
-	instanceID     SymbolInstanceId
+	instanceID SymbolInstanceId
 }
 
 type referenceLog struct {
@@ -88,33 +88,33 @@ type ProtoIndex struct {
 	rootPath    string
 	project     *indexpb.Project
 
-	nextModuleID int64
-	nextFileID   int64
-	nextSymbolID int64
-	nextInstanceID   int64
+	nextModuleID   int64
+	nextFileID     int64
+	nextSymbolID   int64
+	nextInstanceID int64
 
 	// Module tracking (for creating module symbols)
 	modulesByName map[string]int64
 	moduleByID    map[int64]*moduleInfo
 
-	fileByID            map[int64]*indexpb.Object
-	filePathByID        map[int64]string
-	fileIDByPath        map[string]int64
-	fileHashByPath      map[string]string
-	fileModuleID        map[int64]int64 // Maps fileID -> moduleID for module instance creation
+	fileByID             map[int64]*indexpb.Object
+	filePathByID         map[int64]string
+	fileIDByPath         map[string]int64
+	fileHashByPath       map[string]string
+	fileModuleID         map[int64]int64 // Maps fileID -> moduleID for module instance creation
 	fileSymbolByObjectID map[int64]int64 // Maps objectID -> file symbol ID
 
 	// Symbols are now project-scoped
-	symbolByKey        map[symbolKey]int64
-	symbolByID         map[int64]*indexpb.Symbol
-	symbolNameByID     map[int64]string
+	symbolByKey         map[symbolKey]int64
+	symbolByID          map[int64]*indexpb.Symbol
+	symbolNameByID      map[int64]string
 	symbolByFileAndName map[fileNameKey]int64
 
 	instanceIDByKey   map[instanceKey]SymbolInstanceId
 	instancesByFile   map[int64][]instanceEntry
 	instancesByLookup map[instanceLookupKey][]SymbolInstanceId
-	referencesLog    []referenceLog
-	moduleImportsLog []moduleImportLog
+	referencesLog     []referenceLog
+	moduleImportsLog  []moduleImportLog
 
 	// createDirectorySymbols is a whole-project derivation, not an
 	// incremental one, so it must run exactly once.
@@ -150,29 +150,29 @@ func NewProtoIndex(options ...Option) (*ProtoIndex, error) {
 			ProjectName: config.project,
 			RootPath:    config.rootPath,
 		},
-		nextModuleID:        1,
-		nextFileID:          1,
-		nextSymbolID:        1,
-		nextInstanceID:          1,
-		modulesByName:       make(map[string]int64),
-		moduleByID:          make(map[int64]*moduleInfo),
+		nextModuleID:         1,
+		nextFileID:           1,
+		nextSymbolID:         1,
+		nextInstanceID:       1,
+		modulesByName:        make(map[string]int64),
+		moduleByID:           make(map[int64]*moduleInfo),
 		fileByID:             make(map[int64]*indexpb.Object),
 		filePathByID:         make(map[int64]string),
 		fileIDByPath:         make(map[string]int64),
 		fileHashByPath:       make(map[string]string),
 		fileModuleID:         make(map[int64]int64),
 		fileSymbolByObjectID: make(map[int64]int64),
-		symbolByKey:         make(map[symbolKey]int64),
-		symbolByID:          make(map[int64]*indexpb.Symbol),
-		symbolNameByID:      make(map[int64]string),
-		symbolByFileAndName: make(map[fileNameKey]int64),
-		instanceIDByKey:         make(map[instanceKey]SymbolInstanceId),
-		instancesByFile:         make(map[int64][]instanceEntry),
-		instancesByLookup:       make(map[instanceLookupKey][]SymbolInstanceId),
-		referencesLog:       []referenceLog{},
-		moduleImportsLog:    []moduleImportLog{},
-		slotByInstance:      make(map[SymbolInstanceId]instanceSlot),
-		statedParent:        make(map[instanceSlot]int),
+		symbolByKey:          make(map[symbolKey]int64),
+		symbolByID:           make(map[int64]*indexpb.Symbol),
+		symbolNameByID:       make(map[int64]string),
+		symbolByFileAndName:  make(map[fileNameKey]int64),
+		instanceIDByKey:      make(map[instanceKey]SymbolInstanceId),
+		instancesByFile:      make(map[int64][]instanceEntry),
+		instancesByLookup:    make(map[instanceLookupKey][]SymbolInstanceId),
+		referencesLog:        []referenceLog{},
+		moduleImportsLog:     []moduleImportLog{},
+		slotByInstance:       make(map[SymbolInstanceId]instanceSlot),
+		statedParent:         make(map[instanceSlot]int),
 	}
 
 	return idx, nil
@@ -350,7 +350,7 @@ func (i *ProtoIndex) createDirectorySymbols() {
 	i.directorySymbolsCreated = true
 
 	// Step 2: Create directory symbols and sentinel objects
-	dirSymbolID := make(map[string]int64)   // dir path -> symbol local ID
+	dirSymbolID := make(map[string]int64)           // dir path -> symbol local ID
 	dirSentinel := make(map[string]*indexpb.Object) // dir path -> sentinel object
 
 	// In path order: this mints symbol and object ids and appends the
@@ -775,7 +775,7 @@ func (i *ProtoIndex) AddSymbol(moduleId ModuleId, fileId FileId, name string, sc
 		symbolType: symbolType,
 		start:      start.Offset,
 		end:        end.Offset,
-		instanceID:     instanceID,
+		instanceID: instanceID,
 	}
 	i.instancesByFile[int64(fileId)] = append(i.instancesByFile[int64(fileId)], entry)
 	i.instanceIDByKey[key] = instanceID

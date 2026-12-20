@@ -99,15 +99,15 @@ const (
 type InstanceType int
 
 const (
-	InstanceTypeDefinition   InstanceType = 1
-	InstanceTypeDeclaration  InstanceType = 2
-	InstanceTypeExpansion    InstanceType = 3
-	InstanceTypeSentinel     InstanceType = 4
-	InstanceTypeContainment  InstanceType = 5
-	InstanceTypeSource       InstanceType = 6
-	InstanceTypeHeader       InstanceType = 7
-	InstanceTypeBuild        InstanceType = 8
-	InstanceTypeFile         InstanceType = 9
+	InstanceTypeDefinition    InstanceType = 1
+	InstanceTypeDeclaration   InstanceType = 2
+	InstanceTypeExpansion     InstanceType = 3
+	InstanceTypeSentinel      InstanceType = 4
+	InstanceTypeContainment   InstanceType = 5
+	InstanceTypeSource        InstanceType = 6
+	InstanceTypeHeader        InstanceType = 7
+	InstanceTypeBuild         InstanceType = 8
+	InstanceTypeFile          InstanceType = 9
 	InstanceTypeDocumentation InstanceType = 10
 )
 
@@ -152,6 +152,7 @@ type SymbolInstanceId int
 // is not contiguous with its own initialiser, so no extent makes f1 First's and
 // f2 Second's -- the parser knows which is which and nothing else can.
 const NoParent SymbolInstanceId = 0
+
 type ModuleId int64
 type FileId int64
 
