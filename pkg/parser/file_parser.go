@@ -1134,8 +1134,11 @@ func (f *FileParser) parseImports() {
 			continue
 		}
 		// The package the loader resolved the path to, which is what its
-		// MODULE symbol is named after (vendored and replaced paths differ
-		// from what is written).
+		// MODULE symbol is named after. The two differ where the standard
+		// library imports its own vendored packages (net's
+		// "golang.org/x/net/dns/dnsmessage" is the package
+		// "vendor/golang.org/x/net/dns/dnsmessage"); a module's own vendor
+		// directory keeps the path as written.
 		if imported, ok := f.pkg.Imports[importPath]; ok && imported.PkgPath != "" {
 			importPath = imported.PkgPath
 		}
