@@ -694,7 +694,9 @@ func (x *Symbol) GetFolded() bool {
 }
 
 // A half-open [start, end) range within an object.  Used for the optional
-// finer spans of an instance; absence means "the indexer does not know".
+// finer spans of an instance.  Absent and empty differ: an empty span is
+// there and holds no text; what an absent one says is given at each field
+// that holds a span.
 type Span struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Start         int32                  `protobuf:"varint,1,opt,name=start,proto3" json:"start,omitempty"`
@@ -789,8 +791,12 @@ type SymbolInstance struct {
 	// Finer spans, each within [start_offset, end_offset).  All optional:
 	// `name` is absent for synthesised symbols that have no identifier in the
 	// source, `signature` for kinds that cannot be declared.
-	Name          *Span `protobuf:"bytes,8,opt,name=name,proto3" json:"name,omitempty"`
-	Signature     *Span `protobuf:"bytes,9,opt,name=signature,proto3" json:"signature,omitempty"`
+	Name      *Span `protobuf:"bytes,8,opt,name=name,proto3" json:"name,omitempty"`
+	Signature *Span `protobuf:"bytes,9,opt,name=signature,proto3" json:"signature,omitempty"`
+	// CONTENT: the instance's body.  In an index that sets
+	// `Project.states_bodies`, an absent `content` says the instance has no
+	// body; in one that does not, it says nothing.  The upload refuses a
+	// `content` that lies outside the extent.
 	Content       *Span `protobuf:"bytes,10,opt,name=content,proto3" json:"content,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
