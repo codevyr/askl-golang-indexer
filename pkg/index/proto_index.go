@@ -149,6 +149,11 @@ func NewProtoIndex(options ...Option) (*ProtoIndex, error) {
 		project: &indexpb.Project{
 			ProjectName: config.project,
 			RootPath:    config.rootPath,
+			// Every instance this indexer writes has a content span exactly
+			// when it has a body: the parser's Spans.Content for symbols,
+			// AddFile and the container rows below for places.  This is the
+			// only Project message the indexer writes.
+			StatesBodies: true,
 		},
 		nextModuleID:         1,
 		nextFileID:           1,
@@ -238,13 +243,15 @@ func (i *ProtoIndex) createModuleSymbols() {
 				continue
 			}
 
-			// Module instance covers entire file
+			// Module instance covers entire file.  A place is a body whether or
+			// not the file was read: the module does hold the file.
 			fileLen := int32(len(file.Content))
 			file.SymbolInstances = append(file.SymbolInstances, &indexpb.SymbolInstance{
 				SymbolLocalId: symbolID,
 				InstanceType:  toProtoInstanceType(InstanceTypeContainment),
 				StartOffset:   0,
 				EndOffset:     fileLen,
+				Content:       &indexpb.Span{Start: 0, End: fileLen},
 			})
 		}
 	}
@@ -384,12 +391,15 @@ func (i *ProtoIndex) createDirectorySymbols() {
 			Refs:            []*indexpb.SymbolRef{},
 		}
 
-		// Self-instance [0,0) on sentinel
+		// Self-instance [0,0) on sentinel.  The directory has no text of its
+		// own, but it is a place, and a place has a body: an EMPTY content
+		// span, present with start == end, not an absent one.
 		sentinel.SymbolInstances = append(sentinel.SymbolInstances, &indexpb.SymbolInstance{
 			SymbolLocalId: symbolID,
 			InstanceType:  toProtoInstanceType(InstanceTypeSentinel),
 			StartOffset:   0,
 			EndOffset:     0,
+			Content:       &indexpb.Span{Start: 0, End: 0},
 		})
 
 		i.project.Objects = append(i.project.Objects, sentinel)
@@ -407,12 +417,15 @@ func (i *ProtoIndex) createDirectorySymbols() {
 		if !ok {
 			continue
 		}
+		// Its extent as its content, whether or not the file was read: the
+		// directory does hold the file.
 		fileLen := int32(len(file.Content))
 		file.SymbolInstances = append(file.SymbolInstances, &indexpb.SymbolInstance{
 			SymbolLocalId: symID,
 			InstanceType:  toProtoInstanceType(InstanceTypeContainment),
 			StartOffset:   0,
 			EndOffset:     fileLen,
+			Content:       &indexpb.Span{Start: 0, End: fileLen},
 		})
 	}
 
@@ -629,14 +642,22 @@ func (i *ProtoIndex) AddFile(moduleId *ModuleId, baseDir, path, filetype string,
 	i.symbolByID[fileSymbolID] = fileSymbol
 	i.symbolNameByID[fileSymbolID] = path
 
-	// Create file symbol instance covering entire file
+	// Create file symbol instance covering entire file.  A file added with a
+	// module is one the parser read, and its body is its whole text; a file
+	// added without one is only listed (by git), and nothing read it, so it
+	// has no content span.
 	fileLen := int32(len(contents))
 	fileInstType := FileTypeToInstanceType(filetype)
+	var fileBody *indexpb.Span
+	if moduleId != nil {
+		fileBody = &indexpb.Span{Start: 0, End: fileLen}
+	}
 	file.SymbolInstances = append(file.SymbolInstances, &indexpb.SymbolInstance{
 		SymbolLocalId: fileSymbolID,
 		InstanceType:  toProtoInstanceType(fileInstType),
 		StartOffset:   0,
 		EndOffset:     fileLen,
+		Content:       fileBody,
 	})
 
 	// Track file symbol for later use

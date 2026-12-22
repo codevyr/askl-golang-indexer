@@ -9,6 +9,12 @@ message Project {
   reserved 3;  // was modules - now symbols are project-level
   repeated Object objects = 4;
   repeated Symbol symbols = 5;  // All symbols including modules
+
+  // The indexer gives a `content` span to every instance that has a
+  // body, and none to one that has not (a prototype, an `extern`, a
+  // forward declaration, a comment, a file nothing read).  Unset, the
+  // index does not say, and an absent `content` means "not stated".
+  bool states_bodies = 6;
 }
 
 // Module message removed - modules are now symbols with type=MODULE

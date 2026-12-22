@@ -84,8 +84,8 @@ func (f *FileParser) addDocInstance(symbolName string, scope index.SymbolScope,
 	}
 	start := f.pkg.Fset.Position(doc.Pos())
 	end := f.pkg.Fset.Position(doc.End())
-	// No finer spans: a doc comment has no identifier and no body, and a
-	// content span equal to the extent would say nothing.
+	// No finer spans: a doc comment has no identifier and no body of its
+	// own (it is shown with its symbol, never asked by itself).
 	if _, _, err := f.index.AddSymbol(f.moduleId, f.fileId, symbolName, scope, symbolType,
 		index.InstanceTypeDocumentation, start, end, index.Spans{}, index.NoParent); err != nil {
 		logging.Errorf("Failed to add documentation instance for %s: %v", symbolName, err)
@@ -114,9 +114,13 @@ func (f *FileParser) addInterfaceMethods(interfaceType *ast.InterfaceType) (bool
 		end := f.pkg.Fset.Position(method.End())
 
 		// The extent is `Name(args) result`, so the signature span would just
-		// repeat it; only the identifier is worth separating.
+		// repeat it; only the identifier is worth separating.  A field's body
+		// is its extent.
 		_, _, err := f.index.AddSymbol(f.moduleId, f.fileId, fullName, symbolScope, index.SymbolTypeField, index.InstanceTypeDeclaration, start, end,
-			index.Spans{Name: f.span(methodName.Pos(), methodName.End())}, index.NoParent)
+			index.Spans{
+				Name:    f.span(methodName.Pos(), methodName.End()),
+				Content: f.span(method.Pos(), method.End()),
+			}, index.NoParent)
 		if err != nil {
 			return false, fmt.Errorf("failed to add symbol: %w", err)
 		}
@@ -882,8 +886,12 @@ func (f *FileParser) typeSpecParser(parser *ParsingStage, ts *ast.TypeSpec, pare
 				methodStart := f.pkg.Fset.Position(method.Pos())
 				methodEnd := f.pkg.Fset.Position(method.End())
 
+				// A field's body is its extent.
 				_, _, err := f.index.AddSymbol(f.moduleId, f.fileId, methodFullName, methodScope, index.SymbolTypeField, index.InstanceTypeDeclaration, methodStart, methodEnd,
-					index.Spans{Name: f.span(methodName.Pos(), methodName.End())}, index.NoParent)
+					index.Spans{
+						Name:    f.span(methodName.Pos(), methodName.End()),
+						Content: f.span(method.Pos(), method.End()),
+					}, index.NoParent)
 				if err != nil {
 					return false, fmt.Errorf("failed to add interface method symbol %s: %w", methodFullName, err)
 				}
@@ -991,8 +999,18 @@ func (f *FileParser) valueDeclParser(parser *ParsingStage, gd *ast.GenDecl) erro
 			if len(vs.Names) > 1 && len(vs.Values) > 0 {
 				start = f.pkg.Fset.Position(name.Pos())
 				end = f.pkg.Fset.Position(name.End())
-			} else if len(vs.Values) == len(vs.Names) {
-				spans.Content = f.span(vs.Values[nameIdx].Pos(), vs.Values[nameIdx].End())
+			}
+			// Every package-level variable and constant has a body.  It is
+			// its value where the spec writes one for this name alone (a
+			// single-name spec with a value); otherwise its extent: in a
+			// multi-name spec with values the value lies outside the
+			// name-only extent above, and a content span must lie within
+			// it, while `var x T`, `var X, Y int` and a constant whose value
+			// is implied (`B` after `A = iota`) write no value at all.
+			if len(vs.Names) == 1 && len(vs.Values) == 1 {
+				spans.Content = f.span(vs.Values[0].Pos(), vs.Values[0].End())
+			} else {
+				spans.Content = index.NewSpan(start.Offset, end.Offset)
 			}
 			_, instanceID, err := f.index.AddSymbol(f.moduleId, f.fileId, fullName, symbolScope, index.SymbolTypeData, index.InstanceTypeDefinition, start, end, spans, index.NoParent)
 			if err != nil {

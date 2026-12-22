@@ -131,7 +131,10 @@ type Spans struct {
 	// Signature is the declaration without the body, so a multi-line one can
 	// be shown whole.
 	Signature *Span
-	// Content is the body alone.
+	// Content is the body alone, and its presence says that the instance has
+	// one: nil for a function without a body and for a comment.  Where the
+	// body is the whole instance (a field, a variable that writes no value
+	// of its own) it equals the extent; an empty span is a body too.
 	Content *Span
 }
 

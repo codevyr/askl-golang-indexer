@@ -326,11 +326,16 @@ func (InstanceType) EnumDescriptor() ([]byte, []int) {
 }
 
 type Project struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ProjectName   string                 `protobuf:"bytes,1,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
-	RootPath      string                 `protobuf:"bytes,2,opt,name=root_path,json=rootPath,proto3" json:"root_path,omitempty"`
-	Objects       []*Object              `protobuf:"bytes,4,rep,name=objects,proto3" json:"objects,omitempty"`
-	Symbols       []*Symbol              `protobuf:"bytes,5,rep,name=symbols,proto3" json:"symbols,omitempty"` // All symbols including modules
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	ProjectName string                 `protobuf:"bytes,1,opt,name=project_name,json=projectName,proto3" json:"project_name,omitempty"`
+	RootPath    string                 `protobuf:"bytes,2,opt,name=root_path,json=rootPath,proto3" json:"root_path,omitempty"`
+	Objects     []*Object              `protobuf:"bytes,4,rep,name=objects,proto3" json:"objects,omitempty"`
+	Symbols     []*Symbol              `protobuf:"bytes,5,rep,name=symbols,proto3" json:"symbols,omitempty"` // All symbols including modules
+	// The indexer gives a `content` span to every instance that has a
+	// body, and none to one that has not (a prototype, an `extern`, a
+	// forward declaration, a comment, a file nothing read).  Unset, the
+	// index does not say, and an absent `content` means "not stated".
+	StatesBodies  bool `protobuf:"varint,6,opt,name=states_bodies,json=statesBodies,proto3" json:"states_bodies,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -391,6 +396,13 @@ func (x *Project) GetSymbols() []*Symbol {
 		return x.Symbols
 	}
 	return nil
+}
+
+func (x *Project) GetStatesBodies() bool {
+	if x != nil {
+		return x.StatesBodies
+	}
+	return false
 }
 
 type Object struct {
@@ -1096,12 +1108,13 @@ var File_proto_index_proto protoreflect.FileDescriptor
 const file_proto_index_proto_rawDesc = "" +
 	"\n" +
 	"\x11proto/index.proto\x12\n" +
-	"askl.index\"\xab\x01\n" +
+	"askl.index\"\xd0\x01\n" +
 	"\aProject\x12!\n" +
 	"\fproject_name\x18\x01 \x01(\tR\vprojectName\x12\x1b\n" +
 	"\troot_path\x18\x02 \x01(\tR\brootPath\x12,\n" +
 	"\aobjects\x18\x04 \x03(\v2\x12.askl.index.ObjectR\aobjects\x12,\n" +
-	"\asymbols\x18\x05 \x03(\v2\x12.askl.index.SymbolR\asymbolsJ\x04\b\x03\x10\x04\"\xbe\x02\n" +
+	"\asymbols\x18\x05 \x03(\v2\x12.askl.index.SymbolR\asymbols\x12#\n" +
+	"\rstates_bodies\x18\x06 \x01(\bR\fstatesBodiesJ\x04\b\x03\x10\x04\"\xbe\x02\n" +
 	"\x06Object\x12\x19\n" +
 	"\blocal_id\x18\x01 \x01(\x03R\alocalId\x12\x1f\n" +
 	"\vmodule_path\x18\x03 \x01(\tR\n" +
